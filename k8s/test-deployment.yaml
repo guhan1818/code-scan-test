@@ -1,0 +1,116 @@
+replicaCount: 1
+
+vaultVersion: 1.12+ent
+efkVersion: 8.5.1
+
+image:
+  repository: sampleorg/sample-service
+  tag: dev
+  pullPolicy: Always
+  filebeatRepository: sampleorg/filebeat
+  filebeatTag: 8.5.1
+  VaultAgentRepository: sampleorg/vault
+  VaultAgentTag: 1.12.2
+  ConsulTemplateAgentRepository: sampleorg/consul-template
+  ConsulTemplateAgentTag: 0.29
+
+dockerRegSecret: regsecret
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8989
+
+ingress:
+  enabled: true
+  path: "/sample-service/"
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    kubernetes.io/tls-acme: 'true'
+    nginx.ingress.kubernetes.io/proxy-body-size: 500m
+  hosts:
+    - "api.sampleapps.com"
+  tls:
+    - secretName: tls-certificate-key-secret
+      hosts:
+        - "api.sampleapps.com"
+
+resources:
+  requests:
+    cpu: "1"
+    vaultAgentAuthCPU: "50m"
+    consulTemplateCPU: "50m"
+    filebeatCPU: "100m"
+    memory: "2Gi"
+    vaultAgentAuthMemory: "200Mi"
+    consulTemplateMemory: "200Mi"
+    filebeatMemory: "250Mi"
+  limits:
+    cpu: "2"
+    vaultAgentAuthCPU: "100m"
+    consulTemplateCPU: "150m"
+    filebeatCPU: "200m"
+    memory: "4Gi"
+    vaultAgentAuthMemory: "500Mi"
+    consulTemplateMemory: "500Mi"
+    filebeatMemory: "500Mi"
+
+datadog:
+  env: "dev"
+  service: "sample-service"
+  enabled: "false"
+
+kibana:
+  env: "dev"
+  service: "sample-service"
+  enabled: "true"
+  configMap: filebeat-ilm-configmap
+
+deploy:
+  livenessProbe:
+    initialDelaySeconds: 30
+    periodSeconds: 60
+    timeoutSeconds: 2
+  readinessProbe:
+    initialDelaySeconds: 30
+    periodSeconds: 60
+    timeoutSeconds: 2
+
+hpa:
+  enabled: false
+
+config:
+  ENVIRONMENT: "dev"
+  PLATFORM_REDIS_HOST: "dev-platform-redis.sample.cloud"
+  ENV_LOG_LEVEL: "DEBUG"
+  BILLING_METRICS_ENABLE: "false"
+  USE_AWS_IAM_ROLE: "TRUE"
+  BEDROCK_HAIKU_MODEL_ID: "us.anthropic.claude-3-haiku-20240307-v1:0"
+  BEDROCK_SONNET_MODEL_ID: "us.anthropic.claude-3-5-sonnet-20241022-v2:0"
+  vault:
+    serviceName: vault-auth
+    configMapName: vault-agent-config
+    address: https://devvault.samplecloud.com
+
+keda:
+  enabled: true
+  pollingInterval: 60
+  cooldownPeriod: 120
+  minReplicaCount: 0
+  maxReplicaCount: 2
+  triggers:
+    cron:
+      - id: business-hours
+        timezone: Asia/Kolkata
+        start: 00 00 * * *
+        end: 59 23 * * *
+        desiredReplicas: "2"
+
+# Node selectors and affinities can be validated in scan
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+sharedvolume:
+  enabled: true
+  mountPoint: "/SamplePlatform"
